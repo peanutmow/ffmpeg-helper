@@ -1,0 +1,95 @@
+.root {
+    /* standard properties for validator */
+    -fx-base: #212121;
+    background: #212121;
+    -fx-background: #212121;
+    -fx-control-inner-background: #2e2e2e;
+    -fx-text-fill: #e0e0e0;
+    font-size: 12pt;
+    -fx-font-size: 12pt;
+    font-family: "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    -fx-font-family: "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+.button {
+    background-color: linear-gradient(#3a3a3a, #272727);
+    -fx-background-color: linear-gradient(#3a3a3a, #272727);
+    color: #ffffff;
+    -fx-text-fill: #ffffff;
+    border-radius: 6;
+    -fx-background-radius: 6;
+    padding: 6 12 6 12;
+    -fx-padding: 6 12 6 12;
+    cursor: hand;
+    -fx-cursor: hand;
+}
+.button:hover {
+    background-color: linear-gradient(#4a4a4a, #333333);
+    -fx-background-color: linear-gradient(#4a4a4a, #333333);
+}
+.button:pressed {
+    background-color: linear-gradient(#1e1e1e, #121212);
+    -fx-background-color: linear-gradient(#1e1e1e, #121212);
+}
+.combo-box, .list-view, .text-area {
+    background-color: #282828;
+    -fx-background-color: #282828;
+    -fx-control-inner-background: #282828;
+    -fx-text-fill: #e0e0e0;
+    -fx-background-radius: 4;
+}
+.combo-box .list-cell {
+    -fx-background-radius: 0;
+}
+.list-view {
+    border-color: #444;
+    -fx-border-color: #444;
+    border-radius: 4;
+    -fx-border-radius: 4;
+}
+.text-area {
+    border-color: #444;
+    -fx-border-color: #444;
+    border-radius: 4;
+    -fx-border-radius: 4;
+}
+.label {
+    color: #dddddd;
+    -fx-text-fill: #dddddd;
+}
+
+.scroll-bar:vertical, .scroll-bar:horizontal {
+    background-color: #2a2a2a;
+    -fx-background-color: #2a2a2a;
+}
+.scroll-bar .thumb {
+    background-color: #555;
+    -fx-background-color: #555;
+    -fx-background-radius: 4;
+}
+
+.list-cell:filled:selected, .tree-cell:filled:selected {
+    background-color: #505354;
+    -fx-background-color: #505354;
+}
+.table-cell:filled:selected {
+    background-color: #505354;
+    -fx-background-color: #505354;
+}
+
+.menu, .menu-bar, .menu-item {
+    background-color: #2e2e2e;
+    -fx-background-color: #2e2e2e;
+    color: #e0e0e0;
+    -fx-text-fill: #e0e0e0;
+}
+
+.drag-drop-box {
+    border-color: #888;
+    -fx-border-color: #888;
+    border-width: 2;
+    -fx-border-width: 2;
+    background-color: #3b3b3b;
+    -fx-background-color: #3b3b3b;
+}
+

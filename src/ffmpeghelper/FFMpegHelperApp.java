@@ -19,6 +19,9 @@ import java.util.Scanner;
 
 public class FFMpegHelperApp extends Application {
     private ListView<File> fileListView = new ListView<>();
+    {
+        fileListView.setStyle("-fx-control-inner-background: #3c3f41; -fx-text-fill: #dddddd;");
+    }
     private ComboBox<String> actionComboBox = new ComboBox<>();
     private ComboBox<String> formatComboBox = new ComboBox<>();
     private TextField startField = new TextField();
@@ -29,15 +32,27 @@ public class FFMpegHelperApp extends Application {
     private ComboBox<String> compatibilityComboBox = new ComboBox<>();
 
     private TextArea outputArea = new TextArea();
+    {
+        outputArea.setStyle("-fx-control-inner-background: #3c3f41; -fx-text-fill: #dddddd;");
+    }
 
     @Override
     public void start(Stage primaryStage) {
         primaryStage.setTitle("FFmpeg Helper");
 
         Label dragDropLabel = new Label("Drag and drop files here");
-        VBox dragDropBox = new VBox(10, dragDropLabel, fileListView);
+        Button removeButton = new Button("Remove Selected");
+        removeButton.setOnAction(e -> {
+            File sel = fileListView.getSelectionModel().getSelectedItem();
+            if (sel != null) {
+                fileListView.getItems().remove(sel);
+            }
+        });
+        HBox fileControls = new HBox(5, removeButton);
+        fileControls.setPadding(new Insets(5,0,0,0));
+        VBox dragDropBox = new VBox(10, dragDropLabel, fileListView, fileControls);
         dragDropBox.setPadding(new Insets(10));
-        dragDropBox.setStyle("-fx-border-color: #888; -fx-border-width: 2; -fx-background-color: #f9f9f9;");
+        dragDropBox.getStyleClass().add("drag-drop-box");
         dragDropBox.setOnDragOver(event -> {
             if (event.getGestureSource() != dragDropBox && event.getDragboard().hasFiles()) {
                 event.acceptTransferModes(TransferMode.COPY);
@@ -108,6 +123,8 @@ public class FFMpegHelperApp extends Application {
         root.setPadding(new Insets(15));
 
         Scene scene = new Scene(root, 700, 400);
+        scene.setFill(javafx.scene.paint.Color.web("#2b2b2b"));
+        scene.getStylesheets().add(getClass().getResource("dark-theme.css").toExternalForm());
         primaryStage.setScene(scene);
         primaryStage.show();
     }
@@ -276,9 +293,10 @@ public class FFMpegHelperApp extends Application {
             List<String> tokens = tokenize(cmd);
             ProcessBuilder pb = new ProcessBuilder(tokens);
             Process p = pb.start();
-            Scanner sc = new Scanner(p.getInputStream());
-            if (sc.hasNextLong()) {
-                return sc.nextLong();
+            try (Scanner sc = new Scanner(p.getInputStream())) {
+                if (sc.hasNextLong()) {
+                    return sc.nextLong();
+                }
             }
             p.waitFor();
         } catch (IOException | InterruptedException ignored) {
@@ -289,11 +307,9 @@ public class FFMpegHelperApp extends Application {
     private void runOptimize(File file, String compatibility) {
         String base = file.getAbsolutePath();
         String nameNoExt = base;
-        String ext = "";
         int idx = base.lastIndexOf('.');
         if (idx >= 0) {
             nameNoExt = base.substring(0, idx);
-            ext = base.substring(idx + 1);
         }
         String quotedIn = '"' + base + '"';
         String output = '"' + nameNoExt + "_web.mp4" + '"';
