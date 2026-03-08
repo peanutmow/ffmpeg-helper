@@ -6,6 +6,7 @@ plugins {
 repositories {
     mavenCentral()
 }
+
 java {
     sourceCompatibility = JavaVersion.VERSION_17
     targetCompatibility = JavaVersion.VERSION_17
@@ -24,11 +25,20 @@ sourceSets {
 
 def javafxVersion = '25.0.2'
 
-javafx {
-    version = javafxVersion
-    modules = [ 'javafx.controls' ]
+def currentOS = org.gradle.nativeplatform.platform.internal.DefaultNativePlatform.currentOperatingSystem
+def javafxPlatform
+if (currentOS.isWindows()) {
+    javafxPlatform = 'win'
+} else if (currentOS.isMacOsX()) {
+    javafxPlatform = 'mac'
+} else {
+    javafxPlatform = 'linux'
 }
 
+javafx {
+    version = javafxVersion
+    modules = ['javafx.controls']
+}
 
 application {
     mainClass = 'ffmpeghelper.FFMpegHelperApp'
@@ -62,17 +72,29 @@ tasks.register('jpackage', Exec) {
     dependsOn fatJar
     group = 'distribution'
     description = 'Create a native installer/executable using jpackage'
+
     doFirst {
         def jarFile = tasks.fatJar.archiveFile.get().asFile
         def javafxJars = configurations.runtimeClasspath.files.findAll { it.name.startsWith('javafx-') }
         def modulePath = javafxJars.collect { it.absolutePath }.join(File.pathSeparator)
-        def imageType = project.hasProperty('jpackageType') ? project.property('jpackageType') : 'app-image'
-        def destDir = file("$buildDir/jpackage")
+
+        def imageType
+        if (project.hasProperty('jpackageType')) {
+            imageType = project.property('jpackageType')
+        } else if (currentOS.isWindows()) {
+            imageType = 'app-image'
+        } else {
+            imageType = 'app-image'
+        }
+
+        def destDir = file("${layout.buildDirectory.get()}/jpackage")
         if (destDir.exists()) {
             destDir.deleteDir()
         }
         destDir.mkdirs()
-        commandLine 'jpackage',
+
+        def cmd = [
+            'jpackage',
             '--input', jarFile.parent,
             '--main-jar', jarFile.name,
             '--main-class', 'ffmpeghelper.FFMpegHelperApp',
@@ -81,8 +103,14 @@ tasks.register('jpackage', Exec) {
             '--add-modules', 'javafx.controls',
             '--type', imageType,
             '--dest', destDir.absolutePath,
-            '--java-options', '--enable-native-access=javafx.graphics',
-            '--win-console'
+            '--java-options', '--enable-native-access=javafx.graphics'
+        ]
+
+        if (currentOS.isWindows()) {
+            cmd += ['--win-console'] 
+        }
+
+        commandLine cmd
     }
 }
 
