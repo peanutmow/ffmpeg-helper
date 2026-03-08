@@ -1,0 +1,95 @@
+plugins {
+    id 'application'
+    id 'org.openjfx.javafxplugin' version '0.1.0'
+}
+
+repositories {
+    mavenCentral()
+}
+java {
+    sourceCompatibility = JavaVersion.VERSION_17
+    targetCompatibility = JavaVersion.VERSION_17
+}
+
+sourceSets {
+    main {
+        java {
+            srcDirs = ['src']
+        }
+        resources {
+            srcDirs = ['src']
+        }
+    }
+}
+
+def javafxVersion = '25.0.2'
+
+javafx {
+    version = javafxVersion
+    modules = [ 'javafx.controls' ]
+}
+
+
+application {
+    mainClass = 'ffmpeghelper.FFMpegHelperApp'
+    applicationDefaultJvmArgs = [
+        '--enable-native-access=javafx.graphics'
+    ]
+}
+
+jar {
+    manifest {
+        attributes 'Main-Class': 'ffmpeghelper.FFMpegHelperApp'
+    }
+}
+
+tasks.register('fatJar', Jar) {
+    archiveBaseName.set('ffmpeg-helper')
+    archiveClassifier.set('all')
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    from(sourceSets.main.output)
+    from {
+        configurations.runtimeClasspath
+            .filter { it.name.endsWith('.jar') && !it.name.startsWith('javafx-') }
+            .collect { zipTree(it) }
+    }
+    manifest {
+        attributes 'Main-Class': 'ffmpeghelper.FFMpegHelperApp'
+    }
+}
+
+tasks.register('jpackage', Exec) {
+    dependsOn fatJar
+    group = 'distribution'
+    description = 'Create a native installer/executable using jpackage'
+    doFirst {
+        def jarFile = tasks.fatJar.archiveFile.get().asFile
+        def javafxJars = configurations.runtimeClasspath.files.findAll { it.name.startsWith('javafx-') }
+        def modulePath = javafxJars.collect { it.absolutePath }.join(File.pathSeparator)
+        def imageType = project.hasProperty('jpackageType') ? project.property('jpackageType') : 'app-image'
+        def destDir = file("$buildDir/jpackage")
+        if (destDir.exists()) {
+            destDir.deleteDir()
+        }
+        destDir.mkdirs()
+        commandLine 'jpackage',
+            '--input', jarFile.parent,
+            '--main-jar', jarFile.name,
+            '--main-class', 'ffmpeghelper.FFMpegHelperApp',
+            '--name', 'ffmpeg-helper',
+            '--module-path', modulePath,
+            '--add-modules', 'javafx.controls',
+            '--type', imageType,
+            '--dest', destDir.absolutePath,
+            '--java-options', '--enable-native-access=javafx.graphics',
+            '--win-console'
+    }
+}
+
+tasks.register('printRuntimeClasspath') {
+    doLast {
+        println '--- runtimeClasspath files ---'
+        configurations.runtimeClasspath.each { println it }
+        println '------------------------------'
+    }
+}
