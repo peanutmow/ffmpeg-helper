@@ -1,0 +1,9 @@
+.vscode/
+.gradle/
+build/
+out/
+*.iml
+
+# Gradle wrapper files (should be committed once generated)
+gradyw*
+gradle/wrapper/gradle-wrapper.jar
