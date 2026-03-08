@@ -1,7 +1,0 @@
-{
-    // Gradle will supply the classpath; no absolute references here.
-    "java.project.sourcePaths": [
-        "src"
-    ],
-    "java.configuration.updateBuildConfiguration": "automatic"
-}
