@@ -16,6 +16,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Scanner;
+import java.util.concurrent.TimeUnit;
 
 public class FFMpegHelperApp extends Application {
     private ListView<File> fileListView = new ListView<>();
@@ -36,6 +37,9 @@ public class FFMpegHelperApp extends Application {
         outputArea.setStyle("-fx-control-inner-background: #3c3f41; -fx-text-fill: #dddddd;");
     }
 
+    private TextField urlTextField = new TextField();
+    private Button downloadButton = new Button("Download");
+
     @Override
     public void start(Stage primaryStage) {
         primaryStage.setTitle("FFmpeg Helper");
@@ -50,7 +54,24 @@ public class FFMpegHelperApp extends Application {
         });
         HBox fileControls = new HBox(5, removeButton);
         fileControls.setPadding(new Insets(5,0,0,0));
-        VBox dragDropBox = new VBox(10, dragDropLabel, fileListView, fileControls);
+
+        /* configure yt-dlp download */
+        urlTextField.setPromptText("Paste video URL...");
+        urlTextField.setOnAction(e -> downloadButton.fire());
+        HBox urlInputBox = new HBox(5, urlTextField, downloadButton);
+        urlInputBox.setPadding(new Insets(0, 0, 5, 0));
+        downloadButton.setOnAction(e -> downloadYtDlp(urlTextField.getText(), urlTextField));
+
+        fileListView.setOnMouseClicked(event -> {
+            if (event.getClickCount() == 2) {
+                File sel = fileListView.getSelectionModel().getSelectedItem();
+                if (sel != null) {
+                    openFileLocation(sel);
+                }
+            }
+        });
+
+        VBox dragDropBox = new VBox(10, urlInputBox, dragDropLabel, fileListView, fileControls);
         dragDropBox.setPadding(new Insets(10));
         dragDropBox.getStyleClass().add("drag-drop-box");
         dragDropBox.setOnDragOver(event -> {
@@ -69,7 +90,8 @@ public class FFMpegHelperApp extends Application {
                 "Optimize for Web",
                 "Compress",
                 "Extract Audio",
-                "Convert to GIF"
+                "Convert to GIF",
+                "Mute Video"
         );
         actionComboBox.getSelectionModel().selectFirst();
 
@@ -214,6 +236,9 @@ public class FFMpegHelperApp extends Application {
             case "Convert to GIF":
                 quotedOut = '"' + nameNoExt + ".gif" + '"';
                 return "ffmpeg -i " + quotedIn + " " + quotedOut;
+            case "Mute Video":
+                quotedOut = '"' + nameNoExt + "_muted." + (ext.isEmpty() ? "mp4" : ext) + '"';
+                return "ffmpeg -i " + quotedIn + " -c copy -an " + quotedOut;
             default:
                 return "";
         }
@@ -357,6 +382,124 @@ public class FFMpegHelperApp extends Application {
                 javafx.application.Platform.runLater(() -> outputArea.appendText("Error: " + ex.getMessage() + "\n"));
                 break;
             }
+        }
+    }
+
+    private boolean isYtDlpAvailable() {
+        try {
+            ProcessBuilder pb = new ProcessBuilder("yt-dlp", "--version");
+            Process p = pb.start();
+            boolean completed = p.waitFor(2, java.util.concurrent.TimeUnit.SECONDS);
+            return completed && p.exitValue() == 0;
+        } catch (IOException | InterruptedException ignored) {
+        }
+        return false;
+    }
+
+    private List<String> buildYtDlpCommand(String url, File outputDir) {
+        List<String> cmd = new ArrayList<>();
+        cmd.add("yt-dlp");
+        String outputTemplate = outputDir.getAbsolutePath() + File.separator + "%(title)s.%(ext)s";
+        cmd.add("-o");
+        cmd.add(outputTemplate);
+        cmd.add(url);
+        return cmd;
+    }
+
+    private File findDownloadedFile(File outputDir, long startTime, String urlHint) {
+        if (!outputDir.exists()) {
+            return null;
+        }
+        File[] files = outputDir.listFiles();
+        if (files == null) {
+            return null;
+        }
+        File newest = null;
+        long newestTime = startTime;
+        for (File f : files) {
+            if (f.isFile() && f.lastModified() > newestTime) {
+                newestTime = f.lastModified();
+                newest = f;
+            }
+        }
+        return newest;
+    }
+
+    private void downloadYtDlp(String url, TextField urlField) {
+        if (url == null || url.trim().isEmpty()) {
+            javafx.application.Platform.runLater(() -> outputArea.appendText("Please enter a URL.\n"));
+            return;
+        }
+
+        new Thread(() -> {
+            if (!isYtDlpAvailable()) {
+                javafx.application.Platform.runLater(() -> 
+                    outputArea.appendText("Error: yt-dlp not found. Install from https://github.com/yt-dlp/yt-dlp\n"));
+                return;
+            }
+
+            File downloadsDir = new File(System.getProperty("user.home"), "Downloads");
+            if (!downloadsDir.exists()) {
+                downloadsDir.mkdirs();
+            }
+
+            long startTime = System.currentTimeMillis();
+            List<String> command = buildYtDlpCommand(url, downloadsDir);
+            javafx.application.Platform.runLater(() -> 
+                outputArea.appendText("Downloading: " + url + "\n"));
+
+            try {
+                ProcessBuilder pb = new ProcessBuilder(command);
+                Process process = pb.start();
+                StreamGobbler outGobbler = new StreamGobbler(process.getInputStream(), outputArea);
+                StreamGobbler errGobbler = new StreamGobbler(process.getErrorStream(), outputArea);
+                new Thread(outGobbler).start();
+                new Thread(errGobbler).start();
+                int exit = process.waitFor();
+
+                if (exit == 0) {
+                    File downloadedFile = findDownloadedFile(downloadsDir, startTime - 1000, url);
+                    if (downloadedFile != null && downloadedFile.exists()) {
+                        javafx.application.Platform.runLater(() -> {
+                            fileListView.getItems().add(downloadedFile);
+                            outputArea.appendText("Added to file list: " + downloadedFile.getName() + "\n");
+                            urlField.clear();
+                        });
+                    } else {
+                        javafx.application.Platform.runLater(() -> 
+                            outputArea.appendText("Download completed but file not found in Downloads. (exit=" + exit + ")\n"));
+                    }
+                } else {
+                    javafx.application.Platform.runLater(() -> 
+                        outputArea.appendText("yt-dlp download failed. (exit=" + exit + ")\n"));
+                }
+            } catch (IOException | InterruptedException ex) {
+                javafx.application.Platform.runLater(() -> 
+                    outputArea.appendText("Error: " + ex.getMessage() + "\n"));
+            }
+        }).start();
+    }
+
+    private void openFileLocation(File file) {
+        if (file == null) {
+            return;
+        }
+        File parent = file.getParentFile();
+        if (parent == null || !parent.exists()) {
+            javafx.application.Platform.runLater(() -> outputArea.appendText("Unable to open location for: " + file.getName() + "\n"));
+            return;
+        }
+        try {
+            String os = System.getProperty("os.name").toLowerCase();
+            if (os.contains("win")) {
+                new ProcessBuilder("explorer.exe", "/select,", file.getAbsolutePath()).start();
+            } else if (os.contains("mac")) {
+                new ProcessBuilder("open", parent.getAbsolutePath()).start();
+            } else {
+                new ProcessBuilder("xdg-open", parent.getAbsolutePath()).start();
+            }
+        } catch (IOException ex) {
+            javafx.application.Platform.runLater(() -> outputArea.appendText("Error opening file location: " + ex.getMessage() + "\n"));
         }
     }
 
